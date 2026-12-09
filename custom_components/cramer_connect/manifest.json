@@ -1,0 +1,12 @@
+{
+  "domain": "cramer_connect",
+  "name": "Cramer Connect",
+  "codeowners": ["@claesmathias"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/claesmathias/cramer-hacs",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/claesmathias/cramer-hacs/issues",
+  "requirements": [],
+  "version": "0.8.4"
+}
