@@ -7,11 +7,15 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
 
-permissions: {}
+# Read access is needed to check out the code while the repository is private
+permissions:
+  contents: read
 
 jobs:
   hacs:
     name: HACS validation
+    # The HACS action can only validate public repositories
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main

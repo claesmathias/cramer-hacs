@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import secrets
 import ssl
 import time
@@ -346,9 +347,15 @@ def _error_details(text: str) -> tuple[int | None, str]:
     return code, str(msg)[:200]
 
 
-async def _raise_for_login_error(resp: Any, step: str) -> None:
-    """Turn a failed login response into a precise exception (never logs credentials)."""
+async def _raise_for_login_error(resp: Any, step: str, username: str = "") -> None:
+    """Turn a failed login response into a precise exception (never logs credentials).
+
+    Server messages can echo the e-mail address; it is masked because users
+    are asked to paste this log line into public issue reports.
+    """
     code, msg = _error_details(await resp.text())
+    if username:
+        msg = re.sub(re.escape(username), "<e-mail>", msg, flags=re.IGNORECASE)
     reason = LOGIN_ERROR_CODES.get(code) if code is not None else None
     if reason is not None or resp.status in (400, 401, 403):
         _LOGGER.warning(
@@ -554,7 +561,7 @@ class CramerConnectClient:
         payload = {"username": username, "password": password}
         async with self._session.post(url, json=payload, headers=_base_headers()) as resp:
             if resp.status != 200:
-                await _raise_for_login_error(resp, "Fleet")
+                await _raise_for_login_error(resp, "Fleet", username)
             data = await resp.json()
 
         token = data.get("access_token")
@@ -646,7 +653,7 @@ class CramerConnectClient:
         }
         async with self._session.post(url, json=payload, headers=_base_headers()) as resp:
             if resp.status != 200:
-                await _raise_for_login_error(resp, "Xlink")
+                await _raise_for_login_error(resp, "Xlink", username)
             data = await resp.json()
 
         token = data.get("access_token")
@@ -691,7 +698,7 @@ class CramerConnectClient:
         try:
             async with self._session.post(url, data=form, headers=headers) as resp:
                 if resp.status != 200:
-                    await _raise_for_login_error(resp, "GUC")
+                    await _raise_for_login_error(resp, "GUC", username)
                 data = await resp.json()
         except CramerConnectApiError:
             raise

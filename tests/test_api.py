@@ -1345,3 +1345,28 @@ class TestLoginErrors:
             await client.authenticate("me@example.com", "Sup3r-Secret!")
         assert "Sup3r-Secret!" not in caplog.text
         assert "4001001" in caplog.text
+
+
+class TestLoginErrorPrivacy:
+    async def test_email_masked_in_log_and_exception(self, caplog):
+        import logging
+        caplog.set_level(logging.DEBUG)
+        client = _client_with_posts(
+            _make_response(200, IS_FLEET_FALSE),
+            _make_response(400, {"error": {"code": 4041011,
+                                           "msg": "User Me@Example.com does not exist"}}),
+        )
+        with pytest.raises(CramerConnectAuthError) as exc:
+            await client.authenticate("me@example.com", "pw")
+        assert "me@example.com" not in caplog.text.lower()
+        assert "me@example.com" not in str(exc.value).lower()
+        assert "<e-mail>" in caplog.text
+
+    async def test_email_masked_in_non_auth_failure(self):
+        client = _client_with_posts(
+            _make_response(200, IS_FLEET_FALSE),
+            _make_response(503, {"error": {"code": 5000000, "msg": "busy for me@example.com"}}),
+        )
+        with pytest.raises(CramerConnectApiError) as exc:
+            await client.authenticate("me@example.com", "pw")
+        assert "me@example.com" not in str(exc.value)

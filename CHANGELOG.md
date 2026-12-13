@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.5] - 2026-12-13
+
+### Fixed
+- If the Cramer server repeats the e-mail address in a login error, it is now
+  replaced with `<e-mail>` in the log, the error message and the repair
+  message, so the log line can be shared safely in an issue report.
+- GitHub Actions work again now that the repository is private: the workflow
+  can check out the code, and HACS validation (public repositories only) is
+  skipped while the repository is private.
+
 ## [0.8.4] - 2026-11-22
 
 ### Added
