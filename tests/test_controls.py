@@ -103,8 +103,10 @@ class TestMowerTracker:
     def test_longitude(self):
         assert _tracker().longitude == 5.0
 
-    def test_battery_level(self):
-        assert _tracker().battery_level == 78
+    def test_no_deprecated_battery_level_override(self):
+        # Removed in HA 2027.7; the Battery sensor shows the charge level
+        from custom_components.cramer_connect.device_tracker import CramerMowerTracker
+        assert "battery_level" not in CramerMowerTracker.__dict__
 
     def test_available_when_coordinates_present(self):
         assert _tracker().available is True
@@ -141,8 +143,6 @@ class TestMowerTracker:
         info = _tracker(_device(mower_model=None)).device_info
         assert info["model"] == "RLM1"
 
-    def test_none_battery_when_not_set(self):
-        assert _tracker(_device(battery=None)).battery_level is None
 
 
 # ---------------------------------------------------------------------------

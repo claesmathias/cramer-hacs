@@ -347,6 +347,24 @@ def _error_details(text: str) -> tuple[int | None, str]:
     return code, str(msg)[:200]
 
 
+# xlink answers HTTP 403 with this code when the access token must be renewed
+XLINK_TOKEN_REFRESH_CODE = 4031022
+
+
+def _token_rejected(status: int, text: str) -> bool:
+    """True when the server rejects the session token (log in again).
+
+    xlink signals an expired token either with HTTP 401 or with HTTP 403
+    {"error": {"msg": "Access-Token Refresh", "code": 4031022}}.
+    """
+    if status == 401:
+        return True
+    if status == 403:
+        code, _ = _error_details(text)
+        return code == XLINK_TOKEN_REFRESH_CODE
+    return False
+
+
 async def _raise_for_login_error(resp: Any, step: str, username: str = "") -> None:
     """Turn a failed login response into a precise exception (never logs credentials).
 
@@ -723,10 +741,12 @@ class CramerConnectClient:
             "Xlink-User-Id": auth.xlink_user_id,
         }
         async with self._session.get(url, headers=headers) as resp:
-            if resp.status == 401:
-                raise CramerConnectAuthError("Xlink token expired or invalid")
             if resp.status != 200:
                 text = await resp.text()
+                if _token_rejected(resp.status, text):
+                    raise CramerConnectAuthError(
+                        f"Xlink token expired or invalid (HTTP {resp.status})"
+                    )
                 raise CramerConnectApiError(
                     f"Failed to get xlink devices ({resp.status}): {text}"
                 )
@@ -790,9 +810,11 @@ class CramerConnectClient:
             "Xlink-User-Id": auth.xlink_user_id,
         }
         async with self._session.get(url, headers=headers) as resp:
-            if resp.status == 401:
-                raise CramerConnectAuthError("Xlink token rejected by device-state")
             if resp.status != 200:
+                if _token_rejected(resp.status, await resp.text()):
+                    raise CramerConnectAuthError(
+                        f"Xlink token rejected by device-state (HTTP {resp.status})"
+                    )
                 return {}
             data = await resp.json()
 

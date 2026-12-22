@@ -1370,3 +1370,48 @@ class TestLoginErrorPrivacy:
         with pytest.raises(CramerConnectApiError) as exc:
             await client.authenticate("me@example.com", "pw")
         assert "me@example.com" not in str(exc.value)
+
+
+# ---------------------------------------------------------------------------
+# xlink "Access-Token Refresh" (HTTP 403, code 4031022) seen in production
+# ---------------------------------------------------------------------------
+
+TOKEN_REFRESH_403 = {"error": {"msg": "Access-Token Refresh", "code": 4031022}}
+
+
+class TestTokenRefreshReply:
+    def _consumer(self):
+        return _auth(is_fleet_user=False, fleet_token="", organization_id="",
+                     xlink_token="tok", xlink_user_id="uid")
+
+    async def test_device_list_403_refresh_is_auth_error(self):
+        client = _client_with_get(_make_response(403, TOKEN_REFRESH_403))
+        with pytest.raises(CramerConnectAuthError):
+            await client.get_devices(self._consumer())
+
+    async def test_device_state_403_refresh_is_auth_error(self):
+        client = _client_with_gets(
+            _make_response(200, XLINK_DEVICE_LIST_OK),
+            _make_response(403, TOKEN_REFRESH_403),
+        )
+        with pytest.raises(CramerConnectAuthError):
+            await client.get_devices(self._consumer())
+
+    async def test_other_403_is_not_auth_error(self):
+        client = _client_with_get(_make_response(403, {"error": {"msg": "forbidden", "code": 4030001}}))
+        with pytest.raises(CramerConnectApiError) as exc:
+            await client.get_devices(self._consumer())
+        assert not isinstance(exc.value, CramerConnectAuthError)
+
+    async def test_coordinator_logs_in_again_and_recovers(self):
+        """The production failure: 403 4031022 must lead to one re-login, not an outage."""
+        dev = CramerDevice("1", "p", "n", "", "", "RLM1", "4", 50, True)
+        client = MagicMock()
+        client.get_devices = AsyncMock(side_effect=[
+            CramerConnectAuthError("Xlink token expired or invalid (HTTP 403)"), [dev],
+        ])
+        client.authenticate = AsyncMock(return_value=_auth(guc_token="fresh"))
+        coord = TestCoordinatorReauth()._coord(client)
+        assert await coord._async_update_data() == {"1": dev}
+        client.authenticate.assert_awaited_once()
+        coord.issues.cloud_ok.assert_called_once()

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - 2026-12-22
+
+### Fixed
+- When the Cramer server asks for a fresh access token (HTTP 403,
+  "Access-Token Refresh", code 4031022), the integration now logs in again
+  and carries on. Before, it kept failing until Home Assistant was restarted,
+  and after 15 minutes showed "Cannot reach the Cramer Connect servers" with
+  "Access-Token Refresh" as the error.
+- The device tracker no longer overrides the deprecated `battery_level`
+  property, which Home Assistant removes in 2027.7. The Battery sensor shows
+  the charge level.
+
 ## [0.8.5] - 2026-12-13
 
 ### Fixed

@@ -62,10 +62,6 @@ class CramerMowerTracker(CoordinatorEntity[CramerConnectCoordinator], TrackerEnt
         return self._device.longitude
 
     @property
-    def battery_level(self) -> int | None:
-        return self._device.battery
-
-    @property
     def extra_state_attributes(self) -> dict:
         device = self._device
         return {
